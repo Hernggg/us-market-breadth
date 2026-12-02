@@ -1,8 +1,8 @@
-Requested session: 2026-11-30
+Requested session: 2026-12-01
 Remote GitHub release metadata available: True
 membership_intervals.parquet: MISSING_OR_INVALID
 recycled_tickers.csv: MISSING_OR_INVALID
 prices.parquet: MISSING_OR_INVALID
-Actual source last SPY price date: 2026-11-30
+Actual source last SPY price date: 2026-12-01
 FRESHNESS: DATE_MATCHED
 PIT output calculations: COMPLETED
