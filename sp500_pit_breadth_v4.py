@@ -14,7 +14,8 @@ Intentionally keeps raw component-coverage checks and DOES NOT silently fill mis
 member prices, or treat dividends-adjusted close highs as official 52-week highs.
 """
 from __future__ import annotations
-import argparse, csv, datetime as dt, json, math, sys, time, traceback
+import argparse, csv, datetime as dt, json, math, sys, time, traceback, tempfile
+from http.client import IncompleteRead
 from collections import defaultdict, deque
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -27,34 +28,111 @@ WINDOWS = [1, 5, 10, 20, 60]
 METHOD = 'THIRD_PARTY_PIT_MEMBERSHIP_ADJUSTED_CLOSE_NOT_OFFICIAL'
 
 
-def download_if_needed(folder: Path, name: str, min_size: int, force=False):
-    path = folder/name
-    if not force and path.is_file() and path.stat().st_size > min_size:
-        print('Cached:', name, format(path.stat().st_size,','), 'bytes', flush=True)
-        return path
-    url = f'{BASE}/{name}'
-    temp = folder/(name+'.part')
-    if temp.exists(): temp.unlink()
-    print('Downloading:', url, '\n(large file: about 235 MB for prices)', flush=True)
-    try:
-        req = Request(url, headers={'User-Agent':'Mozilla/5.0 (compatible; us-market-breadth/1.0)'})
-        with urlopen(req, timeout=150) as remote, open(temp,'wb') as dest:
-            total=0; next_report=25_000_000
-            while True:
-                part=remote.read(1024*1024)
-                if not part: break
-                dest.write(part); total+=len(part)
-                if total>=next_report:
-                    print(f'  {total/1e6:.0f} MB received...',flush=True)
-                    next_report+=25_000_000
-        if temp.stat().st_size <= min_size:
-            raise RuntimeError(f'{name} too small: {temp.stat().st_size} bytes')
-        temp.replace(path)
-    except Exception:
-        if temp.exists(): temp.unlink()
-        raise
-    return path
+class IncompleteAsset(RuntimeError):
+    """Downloaded bytes are incomplete or do not match the advertised asset."""
 
+def validate_asset(path: Path, name: str, min_size: int, expected_size=None):
+    size=path.stat().st_size
+    if size<=min_size or (expected_size is not None and size!=expected_size):
+        raise IncompleteAsset(f'{name}: invalid size {size}, expected {expected_size}')
+    if name.endswith('.parquet'):
+        with path.open('rb') as f:
+            head=f.read(4)
+            f.seek(-4,2)
+            tail=f.read(4)
+        if head!=b'PAR1' or tail!=b'PAR1':
+            raise IncompleteAsset(f'{name}: invalid Parquet magic')
+    elif name=='recycled_tickers.csv':
+        with path.open(encoding='utf-8-sig',newline='') as f:
+            if 'ticker' not in (csv.DictReader(f).fieldnames or []):
+                raise IncompleteAsset(f'{name}: invalid CSV header')
+
+def download_if_needed(folder: Path, name: str, min_size: int, force=False, expected_size=None):
+    path=folder/name
+    if not force and path.is_file():
+        try:
+            validate_asset(path,name,min_size,expected_size)
+            print('Cached:',name,path.stat().st_size,'bytes',flush=True)
+            return path
+        except (IncompleteAsset,UnicodeError):
+            pass
+    url=f'{BASE}/{name}'
+    temp=folder/(name+'.part')
+    for attempt in range(3):
+        try:
+            if temp.exists(): temp.unlink()
+            print(f'Downloading {name}, attempt {attempt+1}/3: {url}',flush=True)
+            req=Request(url,headers={'User-Agent':'Mozilla/5.0 (compatible; us-market-breadth/1.0)'})
+            with urlopen(req,timeout=150) as remote, open(temp,'wb') as dest:
+                total=0
+                next_report=25_000_000
+                while True:
+                    part=remote.read(1024*1024)
+                    if not part: break
+                    dest.write(part)
+                    total+=len(part)
+                    if total>=next_report:
+                        print(f'  {total/1e6:.0f} MB received...',flush=True)
+                        next_report+=25_000_000
+            validate_asset(temp,name,min_size,expected_size)
+            temp.replace(path)
+            return path
+        except Exception as exc:
+            if temp.exists(): temp.unlink()
+            # Never retry access denial or throttling (403/429).
+            retryable=(exc.code in (404,408,500,502,503,504)
+                       if isinstance(exc,HTTPError)
+                       else isinstance(exc,(URLError,TimeoutError,IncompleteRead,IncompleteAsset)))
+            if not retryable or attempt==2:
+                raise
+            delay=(5,15)[attempt]
+            retry_after=exc.headers.get('Retry-After') if isinstance(exc,HTTPError) and exc.headers else None
+            if retry_after:
+                if not retry_after.isdigit() or int(retry_after)>30:
+                    raise
+                delay=max(delay,int(retry_after))
+            print(f'Temporary download failure for {name}: {exc}; retry in {delay}s',flush=True)
+            time.sleep(delay)
+
+def release_fingerprint(info):
+    if not info or any(name not in info for name in ASSETS):
+        raise ValueError('Required release assets missing from metadata')
+    result={}
+    for name,minimum in ASSETS.items():
+        a=info[name]
+        if a.get('state')!='uploaded' or not isinstance(a.get('size'),int) or a['size']<=minimum:
+            raise ValueError('Release asset not complete: '+name)
+        result[name]={key:a.get(key) for key in ('id','size','updated_at','state')}
+    return result
+
+def verified_release_bundle(cache:Path, force=False):
+    """Only use a complete, stable release set; no per-file stale/fresh mixing."""
+    before=release_fingerprint(remote_assets())
+    manifest=cache/'verified_release_bundle.json'
+    if not force and manifest.is_file():
+        try:
+            if json.loads(manifest.read_text(encoding='utf-8'))==before:
+                for name,minimum in ASSETS.items():
+                    validate_asset(cache/name,name,minimum,before[name]['size'])
+                if release_fingerprint(remote_assets())==before:
+                    return {name:cache/name for name in ASSETS}, ['RELEASE_BUNDLE: VERIFIED_CACHE_REUSE']
+        except (OSError,ValueError,IncompleteAsset):
+            pass
+    with tempfile.TemporaryDirectory(prefix='release-stage-',dir=cache) as folder:
+        stage=Path(folder)
+        for name,minimum in ASSETS.items():
+            download_if_needed(stage,name,minimum,expected_size=before[name]['size'])
+        after=release_fingerprint(remote_assets())
+        if after!=before:
+            raise ValueError('Release changed during download; refusing mixed asset set')
+        # Do not leave a manifest certifying partially replaced files.
+        if manifest.exists(): manifest.unlink()
+        for name in ASSETS:
+            (stage/name).replace(cache/name)
+        manifest.write_text(json.dumps(before,sort_keys=True),encoding='utf-8')
+    return {name:cache/name for name in ASSETS}, ['RELEASE_BUNDLE: VERIFIED_STABLE_DOWNLOAD']+[
+        f"{name}: id={a['id']} size={a['size']} updated_at={a['updated_at']}"
+        for name,a in before.items()]
 
 
 def remote_assets():
@@ -173,7 +251,14 @@ def calculate(price_file:Path, intervals_file:Path, recycled_file:Path, output:P
                   [str(price_file),'SPY',asof]).fetchall()
     days=sorted(x[0] for x in d)
     if len(days)<311: raise ValueError('Need 311 trading sessions to calculate 60D 52-week breadth, found '+str(len(days)))
+    # SPY remains the historical source; independently check every warm-up
+    # session so missing/holiday observations cannot shift a 50/200/251D window.
+    import exchange_calendars as xcals
+    calendar=xcals.get_calendar('XNYS')
     last=days[-1]
+    expected=[s.date() for s in calendar.sessions_in_range(days[0],last)]
+    if expected!=days:
+        raise ValueError('SPY history does not match 311 independent XNYS sessions')
     start=days[0]
     metrics_dates=days[-60:]
     print('Trading sessions loaded:',len(days),'from',start,'to',last, flush=True)
@@ -336,21 +421,10 @@ def main():
     status=[]
     try:
         date=dt.date.fromisoformat(args.asof)
-        plan,notes,remote_ok=cache_refresh_plan(cache,force=args.force_refresh)
-        status.extend(['Requested session: '+str(date),'Remote GitHub release metadata available: '+str(remote_ok)])
+        status.append('Requested session: '+str(date))
+        files,notes=verified_release_bundle(cache,force=args.force_refresh)
+        status.append('Remote GitHub release metadata available: True')
         status+=notes
-        files={}
-        for name,minimum in ASSETS.items():
-            try:
-                files[name]=download_if_needed(cache,name,minimum,force=plan[name])
-            except Exception as exc:
-                path=cache/name
-                # Safely keep previously downloaded data; do not silently call it current.
-                if path.is_file() and path.stat().st_size>minimum:
-                    files[name]=path
-                    status.append(f'WARNING {name}: refresh FAILED, used old cached file ({exc})')
-                else:
-                    raise
         source_last=price_last_available(files['prices.parquet'])
         status.append('Actual source last SPY price date: '+str(source_last))
         fresh=bool(source_last and source_last>=date)
