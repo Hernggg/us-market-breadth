@@ -7,14 +7,21 @@ on:
     - cron: '23 0 * * 2-6'
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - '.github/workflows/daily-update.yml'
       - 'run_cloud_update.py'
       - 'bridge_latest_session.py'
       - 'publish_summary.py'
+      - 'sp500_pit_breadth_v4.py'
+      - 'requirements.txt'
 
 permissions:
   contents: write
+
+concurrency:
+  group: sp500-pit-production
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -27,9 +34,17 @@ jobs:
           python-version: '3.12'
       - name: Install package
         run: pip install -r requirements.txt
+      - name: Offline regression tests
+        run: python -m unittest discover -s tests -v
       - name: Download, recompute and publish
-        run: python run_cloud_update.py
+        id: compute
+        run: |
+          rc=0
+          python run_cloud_update.py || rc=$?
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+          test "$rc" = 0 || test "$rc" = 2
       - name: Commit public report, when updated
+        if: steps.compute.outputs.rc == '0' || steps.compute.outputs.rc == '2'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -38,3 +53,5 @@ jobs:
             git commit -m "Update breadth results"
             git push
           fi
+      - name: Require current target session
+        run: test "${{ steps.compute.outputs.rc }}" = 0
