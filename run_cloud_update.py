@@ -73,7 +73,7 @@ def validated_candidate(folder,target):
     if report["bridged_last_session"] and lag:
         raise ValueError("A lagged candidate cannot be a new one-day bridge")
     report.update(target_trade_date=target.isoformat(),lag_trading_sessions=lag)
-    (folder/"latest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    (folder/"latest.json").write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     if not all((folder/name).is_file() for name in PUBLISHED):
         raise ValueError("Incomplete audited output set")
     return report
