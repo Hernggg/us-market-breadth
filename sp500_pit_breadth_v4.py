@@ -14,7 +14,7 @@ Intentionally keeps raw component-coverage checks and DOES NOT silently fill mis
 member prices, or treat dividends-adjusted close highs as official 52-week highs.
 """
 from __future__ import annotations
-import argparse, csv, datetime as dt, json, math, sys, time, traceback, tempfile
+import argparse, csv, datetime as dt, json, math, sys, time, traceback, tempfile, os
 from http.client import IncompleteRead
 from collections import defaultdict, deque
 from pathlib import Path
@@ -144,6 +144,11 @@ def remote_assets():
     try:
         req=Request(META_API,headers={'User-Agent':'us-market-v2-breadth-audit/4.0',
                                      'Accept':'application/vnd.github+json'})
+        # Official ephemeral Actions authentication for this fixed API endpoint.
+        # Never forward the credential to redirects or release binary downloads.
+        token=os.environ.get('PIT_RELEASE_METADATA_TOKEN')
+        if token:
+            req.add_unredirected_header('Authorization','Bearer '+token)
         with urlopen(req,timeout=20) as resp:
             release=json.loads(resp.read())
         return {a['name']:a for a in release.get('assets',[])}
