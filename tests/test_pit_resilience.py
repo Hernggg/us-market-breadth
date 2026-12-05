@@ -2,6 +2,7 @@
 import csv
 import datetime as dt
 import io
+import os
 import json
 import tempfile
 import unittest
@@ -13,6 +14,20 @@ import sp500_pit_breadth_v4 as native
 import run_cloud_update as cloud
 
 class DownloadTests(unittest.TestCase):
+    def test_metadata_uses_official_token_without_redirect_forwarding(self):
+        fake="synthetic-test-token"
+        with patch.dict(os.environ,{"PIT_RELEASE_METADATA_TOKEN":fake}), patch.object(native,"urlopen",return_value=io.BytesIO(b'{"assets":[]}')) as get:
+            self.assertEqual(native.remote_assets(),{})
+            req=get.call_args.args[0]
+            self.assertEqual(req.full_url,native.META_API)
+            self.assertEqual(req.get_header("Authorization"),"Bearer "+fake)
+            self.assertNotIn("Authorization",req.headers)
+
+    def test_metadata_denial_not_retried_or_downgraded(self):
+        with patch.dict(os.environ,{"PIT_RELEASE_METADATA_TOKEN":"synthetic-test-token"}), patch.object(native,"urlopen",side_effect=HTTPError(native.META_API,403,"rate limit",{},None)) as get:
+            self.assertIsNone(native.remote_assets())
+            self.assertEqual(get.call_count,1)
+
     def test_404_then_success(self):
         with tempfile.TemporaryDirectory() as d:
             with patch.object(native,"urlopen",side_effect=[HTTPError("https://example.invalid",404,"missing",{},None),io.BytesIO(b"PAR1abcdefghPAR1")]) as get, patch.object(native.time,"sleep") as sleep:
