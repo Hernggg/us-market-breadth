@@ -2,12 +2,12 @@
 Dataset: https://github.com/Johnbrick123/sp500-data
 Release: https://github.com/Johnbrick123/sp500-data/releases/tag/data
 IMPORTANT: Not official S&P Dow Jones Indices breadth.
-Requested asof: 2026-12-09 | price latest session: 2026-12-09
-Price source size: 237.1 MB
+Requested asof: 2026-12-10 | price latest session: 2026-12-10
+Price source size: 237.0 MB
 Observed PIT members latest: 503
 Latest priced / expected: 503/503
-Latest A/D price-adjusted: 245/257, eligible 503
-Latest coverage: price 100.00%; A/D 100.00%; MA50 99.80%; MA200 99.40%; 52W 99.40%
+Latest A/D price-adjusted: 29/474, eligible 503
+Latest coverage: price 100.00%; A/D 100.00%; MA50 100.00%; MA200 99.40%; 52W 99.40%
 MA methodology: dividend+split-adjusted close; 50/200 include current day, uninterrupted market sessions.
 52W methodology: adjusted CLOSE-only extremes against prior 251 consecutive SPY market sessions.
 IMPORTANT: 52W is NOT the same as intraday highs/lows or split-only price highs.
