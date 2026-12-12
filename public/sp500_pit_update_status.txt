@@ -1,9 +1,9 @@
-Requested session: 2026-12-10
+Requested session: 2026-12-11
 Remote GitHub release metadata available: True
 RELEASE_BUNDLE: VERIFIED_STABLE_DOWNLOAD
-membership_intervals.parquet: id=865263035 size=36177 updated_at=2026-12-11T12:15:48Z
-recycled_tickers.csv: id=865263033 size=21 updated_at=2026-12-11T12:15:47Z
-prices.parquet: id=865263034 size=236969227 updated_at=2026-12-11T12:15:54Z
-Actual source last SPY price date: 2026-12-10
+membership_intervals.parquet: id=868693223 size=36177 updated_at=2026-12-12T05:11:01Z
+recycled_tickers.csv: id=868693221 size=21 updated_at=2026-12-12T05:11:01Z
+prices.parquet: id=868693217 size=236650083 updated_at=2026-12-12T05:11:07Z
+Actual source last SPY price date: 2026-12-11
 FRESHNESS: DATE_MATCHED
 PIT output calculations: COMPLETED
