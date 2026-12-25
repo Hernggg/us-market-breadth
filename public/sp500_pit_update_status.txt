@@ -1,10 +1,8 @@
-Requested session: 2026-12-23
-Remote GitHub release metadata available: True
-RELEASE_BUNDLE: VERIFIED_STABLE_DOWNLOAD
-membership_intervals.parquet: id=932114412 size=36152 updated_at=2026-12-24T03:35:00Z
-recycled_tickers.csv: id=932114407 size=21 updated_at=2026-12-24T03:35:00Z
-prices.parquet: id=932114415 size=237390659 updated_at=2026-12-24T03:35:08Z
-Actual source last SPY price date: 2026-12-22
-FRESHNESS: STALE_BEFORE_REQUESTED_DATE
-IMPORTANT: Outputs are for 2026-12-22 only; DO NOT label as 2026-12-23
+Requested session: 2026-12-24
+Actual source last SPY price date: 2026-12-23
+FRESHNESS: DATE_MATCHED
+BRIDGE: YAHOO_ADJUSTED_RETURN_ONE_SESSION
+BRIDGED_PRICE_DATE: 2026-12-24
+PRICE_COVERAGE: 503/503
+IMPORTANT: third-party PIT plus Yahoo adjusted-return bridge; NOT official index breadth.
 PIT output calculations: COMPLETED
