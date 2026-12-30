@@ -1,19 +1,19 @@
 # S&P 500 market breadth — @us-market V2.0
-Actual data date: **2026-12-28** | Freshness: **DATE_MATCHED**
+Actual data date: **2026-12-29** | Freshness: **DATE_MATCHED**
 
 **HIGH-COVERAGE PROVISIONAL. NOT official S&P Dow Jones Indices statistics.**
 
-**Latest-session methodology:** third-party point-in-time member reconstruction, adjusted closes
+**Latest-session methodology:** third-party historical PIT adjusted closes plus one-session Yahoo Finance adjusted-return bridge
 
 | Metric | Today | 5 sessions | 10 sessions | 20 sessions | 60 sessions |
 |---|---:|---:|---:|---:|---:|
-| Avg advances | 248.0 | 343.0 | 306.0 | 262.65 | 266.7 |
-| Avg declines | 254.0 | 159.0 | 196.0 | 238.95 | 234.9 |
-| A/D | 0.97638 | 2.15723 | 1.56122 | 1.09918 | 1.13538 |
-| Above 50 DMA % | 53.8767 | 48.3101 | 41.4314 | 50.1858 | 52.7373 |
-| Above 200 DMA % | 61.2 | 58.04 | 53.36 | 56.3163 | 57.3567 |
-| New 52W highs (adjusted close) | 11.0 | 11.6 | 7.1 | 10.35 | 16.717 |
-| New 52W lows (adjusted close) | 0.0 | 1.2 | 7.0 | 5.6 | 5.817 |
+| Avg advances | 207.0 | 323.4 | 312.3 | 263.4 | 265.217 |
+| Avg declines | 292.0 | 178.0 | 189.5 | 238.05 | 236.35 |
+| A/D | 0.7089 | 1.81685 | 1.64802 | 1.10649 | 1.12214 |
+| Above 50 DMA % | 52.6839 | 50.2982 | 43.002 | 49.6527 | 53.2045 |
+| Above 200 DMA % | 60.0 | 59.04 | 54.42 | 56.2863 | 57.5949 |
+| New 52W highs (adjusted close) | 18.0 | 13.4 | 8.8 | 11.0 | 16.85 |
+| New 52W lows (adjusted close) | 1.0 | 0.6 | 5.6 | 5.65 | 5.483 |
 
 **Method:** historical third-party membership; price = split+dividend adjusted close. The 52W metric uses close, not intraday high/low.
 **Caution:** publication date and *actual market data date* may differ. If stale, do not interpret as the latest U.S. trading session.
